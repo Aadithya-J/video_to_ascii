@@ -8,12 +8,28 @@ use std::{
 use image::{DynamicImage, RgbImage};
 use clap::Parser;
 
-const ASCII_CHARS: &[u8] = b"@%#*+=-:. ";
+const ASCII_CHARS: &[u8] = b"$@B%8&WM#*oahkbdpqwmZO0QLCJUYXzcvunxrjft/\\|()1{}[]?-_+~<>i!lI;:,\"^`'. ";
 
-fn pixel_to_ascii(brightness: u8) -> char {
+fn pixel_to_ascii_rgb(r: u8, g: u8, b: u8) -> char {
+    let lum = (0.299 * r as f32 + 0.587 * g as f32 + 0.114 * b as f32).round() as u8;
     let scale = ASCII_CHARS.len() as f32 / 256.0;
-    let index = (brightness as f32 * scale).floor() as usize;
-    ASCII_CHARS[index] as char
+    let idx = (lum as f32 * scale).floor() as usize;
+    ASCII_CHARS[idx] as char
+}
+
+/// Collapse an image buffer into one big ASCII string:
+fn frame_to_ascii(img: &image::RgbImage, target_width: u32) -> String {
+    let (w, h) = img.dimensions();
+    let step = (w as f32 / target_width as f32).max(1.0).floor() as u32;
+    let mut out = String::new();
+    for y in 0..h {
+        for x in (0..w).step_by(step as usize) {
+            let pixel = img.get_pixel(x, y);
+            out.push(pixel_to_ascii_rgb(pixel[0], pixel[1], pixel[2]));
+        }
+        out.push('\n');
+    }
+    out
 }
 
 #[derive(Parser)]
@@ -91,16 +107,13 @@ fn main() {
 
         let rgb = RgbImage::from_raw(width, new_height, frame_buf.clone())
             .expect("Frame buffer has wrong size");
-        let dyn_img = DynamicImage::ImageRgb8(rgb);
-
-        let gray = dyn_img.to_luma8();
 
         print!("\x1B[2J\x1B[1;1H");
 
         for y in 0..new_height {
             for x in 0..width {
-                let brightness = gray.get_pixel(x, y)[0];
-                print!("{}", pixel_to_ascii(brightness));
+                let p = rgb.get_pixel(x, y);
+                print!("{}", pixel_to_ascii_rgb(p[0], p[1], p[2]));
             }
             println!();
         }
