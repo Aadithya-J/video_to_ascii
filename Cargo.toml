@@ -1,0 +1,9 @@
+[package]
+name = "video_to_ascii"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+clap = { version = "4.1", features = ["derive"] }
+image = "0.24"
+# ffmpeg-next = "6.0"
