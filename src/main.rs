@@ -8,7 +8,7 @@ use std::{
 use image::{DynamicImage, RgbImage};
 use clap::Parser;
 
-const ASCII_CHARS: &[u8] = b"$@B%8&WM#*oahkbdpqwmZO0QLCJUYXzcvunxrjft/\\|()1{}[]?-_+~<>i!lI;:,\"^`'. ";
+const ASCII_CHARS: &[u8] = b"@%#*+=-:. ";
 
 fn pixel_to_ascii_rgb(r: u8, g: u8, b: u8) -> char {
     let lum = (0.299 * r as f32 + 0.587 * g as f32 + 0.114 * b as f32).round() as u8;
