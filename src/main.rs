@@ -17,7 +17,6 @@ fn pixel_to_ascii_rgb(r: u8, g: u8, b: u8) -> char {
     ASCII_CHARS[idx] as char
 }
 
-/// Collapse an image buffer into one big ASCII string:
 fn frame_to_ascii(img: &image::RgbImage, target_width: u32) -> String {
     let (w, h) = img.dimensions();
     let step = (w as f32 / target_width as f32).max(1.0).floor() as u32;
@@ -62,7 +61,6 @@ fn main() {
     let aspect_ratio = orig_h as f32 / orig_w as f32;
     let new_height = (aspect_ratio * width as f32 * 0.55) as u32;
 
-    // probe video frame rate
     let fps_probe = Command::new("ffprobe")
         .args(&[
             "-v", "error",
@@ -118,7 +116,6 @@ fn main() {
             println!();
         }
 
-        // frame delay based on video fps
         thread::sleep(time::Duration::from_secs_f64(1.0 / fps));
     }
 }
