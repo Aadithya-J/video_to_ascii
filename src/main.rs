@@ -8,25 +8,32 @@ use std::{
 use image::RgbImage;
 use clap::Parser;
 
-const ASCII_CHARS: &[u8] = b"@%#*+=-:. ";
+const PALETTE_SIMPLE: &[u8] = b"@%#*+=-:. ";
+const PALETTE_DETAILED: &[u8] = b"$@B%8&WM#*oahkbdpqwmZO0QLCJUYXzcvunxrjft/\\|()1{}[]?-_+~<>i!lI;:,\"^`'. ";
+const PALETTE_INVERTED: &[u8] = b" .:-=+*#%@";
 
-fn pixel_to_ascii_rgb(r: u8, g: u8, b: u8) -> char {
-    let lum = (0.299 * r as f32 + 0.587 * g as f32 + 0.114 * b as f32).round();
-    let scale = ASCII_CHARS.len() as f32 / 256.0;
+fn pixel_to_ascii_rgb(r: u8, g: u8, b: u8, ascii_chars: &[u8]) -> char {
+    let gamma = 2.2f32;
+    let rf = (r as f32 / 255.0).powf(gamma);
+    let gf = (g as f32 / 255.0).powf(gamma);
+    let bf = (b as f32 / 255.0).powf(gamma);
+    let lum_lin = 0.299 * rf + 0.587 * gf + 0.114 * bf;
+    let lum = (lum_lin.powf(1.0 / gamma) * 255.0).clamp(0.0, 255.0);
+    let scale = ascii_chars.len() as f32 / 256.0;
     let mut idx = (lum * scale).floor() as usize;
-    if idx >= ASCII_CHARS.len() {
-        idx = ASCII_CHARS.len() - 1;
+    if idx >= ascii_chars.len() {
+        idx = ascii_chars.len() - 1;
     }
-    ASCII_CHARS[idx] as char
+    ascii_chars[idx] as char
 }
 
-fn frame_to_ascii(img: &RgbImage) -> String {
+fn frame_to_ascii(img: &RgbImage, ascii_chars: &[u8]) -> String {
     let (w, h) = img.dimensions();
     let mut out = String::with_capacity(((w + 1) * h) as usize);
     for y in 0..h {
         for x in 0..w {
             let pixel = img.get_pixel(x, y);
-            out.push(pixel_to_ascii_rgb(pixel[0], pixel[1], pixel[2]));
+            out.push(pixel_to_ascii_rgb(pixel[0], pixel[1], pixel[2], ascii_chars));
         }
         out.push('\n');
     }
@@ -55,12 +62,25 @@ impl Drop for CursorGuard {
 struct Args {
     video_path: String,
     width: u32,
+    #[clap(long = "no-color")]
+    no_color: bool,
+    #[clap(long = "palette")]
+    palette: Option<u8>,
 }
 
 fn main() {
     let args = Args::parse();
     let path = &args.video_path;
     let width = args.width;
+    
+    let ascii_chars: &[u8] = match args.palette {
+        Some(1) => PALETTE_SIMPLE,
+        Some(3) => PALETTE_INVERTED,
+        Some(2) | None => PALETTE_DETAILED,
+        _ => PALETTE_DETAILED,
+    };
+
+    let color_enabled = !args.no_color;
 
     let probe = Command::new("ffprobe")
         .args(&[
@@ -127,9 +147,24 @@ fn main() {
         let rgb = RgbImage::from_raw(width, new_height, frame_buf.clone())
             .expect("Frame buffer has wrong size");
 
-        let ascii_frame = frame_to_ascii(&rgb);
-        print!("\x1B[H{}", ascii_frame);
-        let _ = io::stdout().flush();
+        if color_enabled {
+            // colored rendering: set 24-bit foreground per character
+            print!("\x1B[H");
+            // simpler: render per-pixel with color
+            for y in 0..new_height {
+                for x in 0..width {
+                    let p = rgb.get_pixel(x, y);
+                    let ch = pixel_to_ascii_rgb(p[0], p[1], p[2], ascii_chars);
+                    print!("\x1B[38;2;{};{};{}m{}\x1B[0m", p[0], p[1], p[2], ch);
+                }
+                println!();
+            }
+            let _ = io::stdout().flush();
+        } else {
+            let ascii_frame = frame_to_ascii(&rgb, ascii_chars);
+            print!("\x1B[H{}", ascii_frame);
+            let _ = io::stdout().flush();
+        }
 
         thread::sleep(time::Duration::from_secs_f64(1.0 / fps));
     }
