@@ -1,2 +1,25 @@
-/target
-.DS_STORE
+# Rust build directory
+/target/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Editor temporary files
+*~
+*.swp
+*.swo
+
+# IDEs
+.vscode/
+.idea/
+
+# Environment files
+.env
+
+# Node
+node_modules/
+
+# Misc
+Thumbs.db
