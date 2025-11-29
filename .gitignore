@@ -23,3 +23,11 @@ node_modules/
 
 # Misc
 Thumbs.db
+ 
+# Video files (ignore source media)
+*.mov
+*.mp4
+*.mkv
+*.avi
+*.flv
+*.webm
