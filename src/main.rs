@@ -1,34 +1,53 @@
 use std::{
     process::{Command, Stdio},
-    io::Read,
+    io::{self, Read, Write},
     thread,
     time,
 };
 
-use image::{DynamicImage, RgbImage};
+use image::RgbImage;
 use clap::Parser;
 
 const ASCII_CHARS: &[u8] = b"@%#*+=-:. ";
 
 fn pixel_to_ascii_rgb(r: u8, g: u8, b: u8) -> char {
-    let lum = (0.299 * r as f32 + 0.587 * g as f32 + 0.114 * b as f32).round() as u8;
+    let lum = (0.299 * r as f32 + 0.587 * g as f32 + 0.114 * b as f32).round();
     let scale = ASCII_CHARS.len() as f32 / 256.0;
-    let idx = (lum as f32 * scale).floor() as usize;
+    let mut idx = (lum * scale).floor() as usize;
+    if idx >= ASCII_CHARS.len() {
+        idx = ASCII_CHARS.len() - 1;
+    }
     ASCII_CHARS[idx] as char
 }
 
-fn frame_to_ascii(img: &image::RgbImage, target_width: u32) -> String {
+fn frame_to_ascii(img: &RgbImage) -> String {
     let (w, h) = img.dimensions();
-    let step = (w as f32 / target_width as f32).max(1.0).floor() as u32;
-    let mut out = String::new();
+    let mut out = String::with_capacity(((w + 1) * h) as usize);
     for y in 0..h {
-        for x in (0..w).step_by(step as usize) {
+        for x in 0..w {
             let pixel = img.get_pixel(x, y);
             out.push(pixel_to_ascii_rgb(pixel[0], pixel[1], pixel[2]));
         }
         out.push('\n');
     }
     out
+}
+
+struct CursorGuard;
+
+impl CursorGuard {
+    fn new() -> Self {
+        print!("\x1B[?25l\x1B[2J\x1B[H");
+        let _ = io::stdout().flush();
+        Self
+    }
+}
+
+impl Drop for CursorGuard {
+    fn drop(&mut self) {
+        print!("\x1B[?25h\x1B[H");
+        let _ = io::stdout().flush();
+    }
 }
 
 #[derive(Parser)]
@@ -98,6 +117,8 @@ fn main() {
     let frame_size = (width * new_height * 3) as usize;
     let mut frame_buf = vec![0u8; frame_size];
 
+    let _cursor = CursorGuard::new();
+
     loop {
         if stdout.read_exact(&mut frame_buf).is_err() {
             break; // EOF
@@ -106,15 +127,9 @@ fn main() {
         let rgb = RgbImage::from_raw(width, new_height, frame_buf.clone())
             .expect("Frame buffer has wrong size");
 
-        print!("\x1B[2J\x1B[1;1H");
-
-        for y in 0..new_height {
-            for x in 0..width {
-                let p = rgb.get_pixel(x, y);
-                print!("{}", pixel_to_ascii_rgb(p[0], p[1], p[2]));
-            }
-            println!();
-        }
+        let ascii_frame = frame_to_ascii(&rgb);
+        print!("\x1B[H{}", ascii_frame);
+        let _ = io::stdout().flush();
 
         thread::sleep(time::Duration::from_secs_f64(1.0 / fps));
     }
